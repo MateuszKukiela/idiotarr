@@ -1,4 +1,5 @@
 import os
+import re
 import asyncio
 import httpx
 import xml.etree.ElementTree as ET
@@ -22,8 +23,19 @@ _tier_tags = os.getenv("TIER_TAGS", "NZB-FRESH-1M,NZB-FRESH-2M,NZB-FRESH-3M,NZB-
 TIERS = list(zip(_tier_days, _tier_tags))  # [(30, "NZB-FRESH-1M"), (60, "NZB-FRESH-2M"), ...]
 
 
+RESOLUTION = re.compile(r"(?<![a-z0-9])(?=(?:2160|1080|720|576|540|480)[pi](?![a-z]))", re.IGNORECASE)
+
+
 def tag_title(title: str, tag: str) -> str:
     return f"{title} {tag}"
+
+
+def tag_usenet_title(title: str, tag: str) -> str:
+    """Put the tag in front of the resolution; a title without one stays untagged.
+
+    At the end of the title, Radarr and Sonarr read the tag as the release group.
+    """
+    return RESOLUTION.sub(lambda _: f"{tag}.", title, count=1)
 
 
 def _age_days_from_pubdate(pub_date_str: str) -> float | None:
@@ -59,7 +71,7 @@ def process_usenet(items: list[dict]) -> list[dict]:
             continue
         tag = get_fresh_tag(item.get("age"))
         if tag:
-            item["title"] = tag_title(item["title"], tag)
+            item["title"] = tag_usenet_title(item["title"], tag)
         result.append(item)
     return result
 
